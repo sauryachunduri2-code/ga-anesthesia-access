@@ -5,6 +5,23 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Georgia Anesthesia Access</title>
 <meta name="description" content="County-level map of anesthesia providers in Georgia, cross-referenced with hospitals that perform surgery and deliver babies.">
+<!-- Link previews: what iMessage, Slack, X and Facebook show when someone shares the site.
+     These sites read the page without running JavaScript, so the image URL must be the full address.
+     preview.png is made by scripts/07_preview_image.py. -->
+<link rel="canonical" href="https://ga-anesthesia-access-map.vercel.app/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Georgia Anesthesia Access">
+<meta property="og:title" content="Georgia Anesthesia Access">
+<meta property="og:description" content="County-by-county map of anesthesia providers in Georgia, and the hospitals that still do surgery and deliver babies. See your county.">
+<meta property="og:url" content="https://ga-anesthesia-access-map.vercel.app/">
+<meta property="og:image" content="https://ga-anesthesia-access-map.vercel.app/preview.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Map of Georgia counties shaded by anesthesia providers per 100,000 residents">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Georgia Anesthesia Access">
+<meta name="twitter:description" content="County-by-county map of anesthesia providers in Georgia, and the hospitals that still do surgery and deliver babies. See your county.">
+<meta name="twitter:image" content="https://ga-anesthesia-access-map.vercel.app/preview.png">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <style>
   :root {
@@ -49,6 +66,7 @@
   header, main, footer { max-width: 1100px; margin: 0 auto; padding: 0 16px; }
   header h1 { font-size: 1.6rem; margin: 24px 0 4px; }
   header p { margin: 0 0 16px; color: var(--muted); }
+  header p.meta { margin: -8px 0 16px; font-size: 0.9rem; }
   .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; margin-bottom: 16px; }
   .stat { background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: 12px; }
   .stat b { display: block; font-size: 1.5rem; }
@@ -67,6 +85,7 @@
   .side td:last-child { text-align: right; font-variant-numeric: tabular-nums; }
   .legend { margin-top: 12px; font-size: 0.85rem; }
   .legend div { display: flex; align-items: center; gap: 8px; margin: 3px 0; }
+  .legend .legend-title { display: block; font-weight: 600; margin-bottom: 4px; }
   .swatch { width: 18px; height: 14px; border-radius: 3px; flex: none; }
   .line-swatch { width: 18px; height: 0; border-top: 3px solid; flex: none; }
   .muted { color: var(--muted); }
@@ -74,6 +93,7 @@
   .stats-panel { margin-top: 28px; }
   .panel-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px; margin-bottom: 12px; }
   .panel-head h2 { font-size: 1.3rem; margin: 0; }
+  .panel-buttons { display: flex; flex-wrap: wrap; gap: 8px; }
   .panel-head button { font: inherit; padding: 6px 12px; border-radius: 6px; border: 1px solid var(--border); background: var(--panel); color: var(--text); cursor: pointer; }
   .panel-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 12px; }
   .card.wide { grid-column: 1 / -1; }
@@ -104,6 +124,10 @@
 <header>
   <h1>Georgia Anesthesia Access</h1>
   <p>Anesthesia providers (anesthesiologists, CRNAs, anesthesiologist assistants) by county, alongside hospitals that perform surgery and deliver babies.</p>
+  <!-- Update this date whenever the map data is rebuilt (scripts 01 to 06) -->
+  <p class="meta">Data last updated <time datetime="2026-09-30">September 30, 2026</time> (provider records from the September 2026 NPPES file).
+    How it was made: <a href="https://github.com/sauryachunduri2-code/ga-anesthesia-access/blob/main/METHODOLOGY.md">methodology</a> ·
+    <a href="https://github.com/sauryachunduri2-code/ga-anesthesia-access/blob/main/METHODOLOGY_LOG.md">decision log</a></p>
   <div class="stats" id="stats"></div>
 </header>
 
@@ -133,7 +157,10 @@
   <section class="stats-panel" aria-live="polite">
     <div class="panel-head">
       <h2 id="panel-title">Advanced statistics: Georgia</h2>
-      <button id="panel-back" hidden>&larr; Back to statewide</button>
+      <div class="panel-buttons">
+        <button id="copy-link" hidden>Copy link to this county</button>
+        <button id="panel-back" hidden>&larr; Back to statewide</button>
+      </div>
     </div>
     <p class="muted" id="panel-hint" style="margin:-6px 0 12px">Click any county on the map to see its statistics here.</p>
     <div class="panel-grid" id="panel-body"></div>
@@ -146,7 +173,9 @@
     <a href="ga_hospitals.csv" download>hospital list (CSV)</a></p>
   <p>Sources: CMS NPPES NPI Registry (Sept 2026), HUD-USPS ZIP-County Crosswalk (Q2 2026), CMS Provider of Services file (Q2 2026),
     Georgia DCH / State Office of Rural Health OB services map (Sept 2025), U.S. Census Bureau population estimates (Vintage 2025) and county boundaries (2023).
-    Providers are counted at their primary practice address. See the methodology document for every decision and limitation.</p>
+    Providers are counted at their primary practice address. See the
+    <a href="https://github.com/sauryachunduri2-code/ga-anesthesia-access/blob/main/METHODOLOGY.md">methodology document</a>
+    for every decision and limitation.</p>
 </footer>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
@@ -212,14 +241,29 @@ function showDetail(p) {
     "<table>" + rows.map(r => `<tr><td>${r[0]}</td><td>${r[1]}</td></tr>`).join("") + "</table>";
 }
 
+// Legend: one row per color, showing exactly which values get that color.
+// Counts are whole numbers and rates have one decimal, so a color that covers
+// "from 6.0 up to but not including 11.1" is shown as "6.0 to 11.0".
 function drawLegend() {
-  const metric = document.getElementById("metric").value;
-  const fmt = (v) => metric === "total_providers" || metric === "also_serves_providers" ? Math.round(v) : v.toFixed(1);
-  let html = `<div><span class="swatch" style="background:${css("--zero")}"></span>0 ${LABELS[metric]}</div>`;
+  const select = document.getElementById("metric");
+  const metric = select.value;
+  const isCount = metric === "total_providers" || metric === "also_serves_providers";
+  const step = isCount ? 1 : 0.1;
+  const fmt = (v) => isCount ? String(Math.round(v)) : v.toFixed(1);
+  const smallest = Math.min(...all().map(p => p[metric]).filter(v => v > 0));
+
+  let html = `<span class="legend-title">Color: ${select.options[select.selectedIndex].text}</span>`;
+  html += `<div><span class="swatch" style="background:${css("--zero")}"></span>0 ${LABELS[metric]}</div>`;
   COLORS.forEach((c, i) => {
-    const lo = i === 0 ? "> 0" : fmt(breaks[i - 1]);
-    const hi = i < breaks.length ? "– " + fmt(breaks[i]) : "+";
-    html += `<div><span class="swatch" style="background:${c}"></span>${lo} ${hi}</div>`;
+    const lo = i === 0 ? smallest : breaks[i - 1];
+    if (i === COLORS.length - 1) {
+      html += `<div><span class="swatch" style="background:${c}"></span>${fmt(lo)} or more</div>`;
+      return;
+    }
+    const hi = breaks[i] - step;
+    if (hi < lo - step / 2) return;  // no county can get this color, so skip it
+    const text = Math.abs(hi - lo) < step / 2 ? fmt(lo) : `${fmt(lo)} to ${fmt(hi)}`;
+    html += `<div><span class="swatch" style="background:${c}"></span>${text}</div>`;
   });
   html += `<div><span class="line-swatch" style="border-color:${css("--ob-line")}"></span>County has OB services</div>`;
   html += `<div><span class="line-swatch" style="border-color:${css("--gap-line")}"></span>Surgical hospital, no providers</div>`;
@@ -377,21 +421,60 @@ function renderCounty(p) {
   ].join("");
 }
 
+// ---------- Shareable county links ----------
+// A link like  ...vercel.app/?county=Ben+Hill  opens the map with that county selected.
+
+// Put the selected county in the address bar, so copying the URL shares this view.
+// replaceState changes the address without reloading the page or adding a Back-button step.
+function updateAddress(p) {
+  const url = new URL(window.location.href);
+  if (p) url.searchParams.set("county", p.county);
+  else url.searchParams.delete("county");
+  history.replaceState(null, "", url);
+  document.title = p ? `${p.county} County · Georgia Anesthesia Access` : "Georgia Anesthesia Access";
+}
+
+// Read ?county= from the address. Accepts "Fulton", "fulton county" or a FIPS code like 13121.
+function countyFromAddress() {
+  const wanted = new URLSearchParams(window.location.search).get("county");
+  if (!wanted) return null;
+  const name = wanted.trim().toLowerCase().replace(/ county$/, "");
+  const match = all().find(p => p.county.toLowerCase() === name || p.county_fips === name);
+  return match ? match.county_fips : null;
+}
+
+document.getElementById("copy-link").addEventListener("click", async () => {
+  const button = document.getElementById("copy-link");
+  try {
+    await navigator.clipboard.writeText(window.location.href);
+    button.textContent = "Link copied";
+  } catch {
+    // Some browsers block clipboard access; show the link so it can be copied by hand
+    document.getElementById("panel-hint").textContent = "Copy this link: " + window.location.href;
+  }
+  setTimeout(() => { button.textContent = "Copy link to this county"; }, 2000);
+});
+
 function selectCounty(fips) {
   selectedFips = fips;
   const back = document.getElementById("panel-back");
+  const copy = document.getElementById("copy-link");
   if (fips) {
     const p = all().find(q => q.county_fips === fips);
     document.getElementById("panel-title").textContent = `Advanced statistics: ${p.county} County`;
     back.hidden = false;
+    copy.hidden = false;
     document.getElementById("panel-hint").textContent = "Click another county to switch, or click this one again to go back to statewide.";
     showDetail(p);
     renderCounty(p);
+    updateAddress(p);
   } else {
     document.getElementById("panel-title").textContent = "Advanced statistics: Georgia";
     back.hidden = true;
+    copy.hidden = true;
     document.getElementById("panel-hint").textContent = "Click any county on the map to see its statistics here.";
     renderStatewide();
+    updateAddress(null);
   }
   redraw();
 }
@@ -432,7 +515,7 @@ fetch("ga_counties.geojson")
     }).addTo(map);
     map.fitBounds(layer.getBounds());
     drawStats();
-    selectCounty(null);
+    selectCounty(countyFromAddress());  // null (statewide) unless the link names a county
   });
 
 ["metric", "showOb", "showGap"].forEach(id => document.getElementById(id).addEventListener("change", redraw));
